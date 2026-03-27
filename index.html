@@ -1,0 +1,1261 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AirMind — APOC Prototype</title>
+<style>
+:root {
+  --navy:#0D1B2A; --navy2:#132233; --teal:#00B4D8; --teal2:#0077A8;
+  --accent:#00F5D4; --warn:#FFB703; --danger:#EF233C; --ok:#06D6A0;
+  --gray:#4A6580; --white:#F0F7FA; --text:#C8DDE8;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--navy);color:var(--text);font-family:'Segoe UI',Arial,sans-serif;font-size:13px;overflow:hidden;height:100vh;}
+
+/* TOPBAR */
+.topbar{background:#080F18;border-bottom:1px solid var(--teal2);display:flex;align-items:center;padding:0 14px;height:46px;gap:6px;}
+.logo{font-size:17px;font-weight:800;color:var(--accent);letter-spacing:2px;margin-right:16px;}
+.logo span{color:var(--white);}
+.nav-btn{background:none;border:none;color:var(--gray);padding:5px 12px;cursor:pointer;border-radius:4px;font-size:12px;font-weight:600;transition:all .2s;border-bottom:2px solid transparent;position:relative;}
+.nav-btn:hover{color:var(--white);}
+.nav-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+.nav-badge{position:absolute;top:2px;right:2px;width:14px;height:14px;background:var(--danger);border-radius:50%;font-size:8px;display:flex;align-items:center;justify-content:center;font-weight:800;color:white;}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.clock{font-size:19px;font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums;}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px var(--ok);animation:pulse 2s infinite;}
+
+/* SCREENS */
+.screen{display:none;height:calc(100vh - 46px);overflow:hidden;flex-direction:column;}
+.screen.active{display:flex;}
+
+/* SHARED COMPONENTS */
+.kpi-row{display:flex;gap:7px;padding:8px 10px 5px;background:var(--navy2);border-bottom:1px solid #1a3040;flex-shrink:0;}
+.kpi-card{flex:1;background:var(--navy);border:1px solid #1a3040;border-radius:5px;padding:7px 10px;position:relative;overflow:hidden;}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--teal);}
+.kpi-card.warn::before{background:var(--warn);}
+.kpi-card.ok::before{background:var(--ok);}
+.kpi-card.danger::before{background:var(--danger);}
+.kpi-label{font-size:9px;color:var(--gray);text-transform:uppercase;letter-spacing:.7px;}
+.kpi-value{font-size:26px;font-weight:800;color:var(--white);line-height:1.1;}
+.kpi-sub{font-size:9px;color:var(--gray);}
+.kpi-trend{font-size:10px;font-weight:600;}
+.kpi-trend.up{color:var(--ok);}
+.kpi-trend.dn{color:var(--danger);}
+
+.panel{background:var(--navy2);border:1px solid #1a3040;border-radius:5px;overflow:hidden;display:flex;flex-direction:column;}
+.panel-header{background:#0a1620;padding:7px 10px;display:flex;align-items:center;gap:6px;border-bottom:1px solid #1a3040;flex-shrink:0;}
+.panel-title{font-size:10px;font-weight:700;color:var(--white);text-transform:uppercase;letter-spacing:.7px;}
+.panel-body{padding:7px;overflow-y:auto;flex:1;}
+
+.pill{display:inline-block;border-radius:10px;padding:2px 7px;font-size:10px;font-weight:700;}
+.pill-ok{background:rgba(6,214,160,.15);color:var(--ok);border:1px solid rgba(6,214,160,.3);}
+.pill-warn{background:rgba(255,183,3,.15);color:var(--warn);border:1px solid rgba(255,183,3,.3);}
+.pill-danger{background:rgba(239,35,60,.15);color:var(--danger);border:1px solid rgba(239,35,60,.3);}
+.pill-teal{background:rgba(0,180,216,.15);color:var(--teal);border:1px solid rgba(0,180,216,.3);}
+.pill-gray{background:rgba(74,101,128,.15);color:var(--gray);border:1px solid rgba(74,101,128,.3);}
+
+.btn{padding:7px 16px;border-radius:5px;font-size:11px;font-weight:700;cursor:pointer;border:none;transition:all .2s;}
+.btn-ok{background:var(--ok);color:var(--navy);}
+.btn-ok:hover{background:#04c48e;}
+.btn-teal{background:var(--teal2);color:white;}
+.btn-teal:hover{background:var(--teal);}
+.btn-danger{background:rgba(239,35,60,.2);color:var(--danger);border:1px solid var(--danger);}
+
+/* FLIGHT TABLE */
+.ftable{width:100%;border-collapse:collapse;}
+.ftable th{font-size:9px;color:var(--gray);text-transform:uppercase;padding:3px 7px;border-bottom:1px solid #1a3040;text-align:left;white-space:nowrap;}
+.ftable td{padding:5px 7px;border-bottom:1px solid #0f1e2a;font-size:11px;white-space:nowrap;}
+.ftable tr:hover td{background:#0f1e2a;}
+.fl{font-weight:700;color:var(--white);}
+.route{color:var(--gray);font-size:10px;}
+
+/* AI LOG */
+.log-item{display:flex;gap:7px;font-size:10px;margin-bottom:5px;align-items:flex-start;}
+.log-time{color:var(--teal);font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0;}
+.log-agent{font-weight:700;color:var(--accent);width:58px;flex-shrink:0;}
+.log-msg{color:var(--text);line-height:1.4;}
+.log-msg em{color:var(--warn);font-style:normal;font-weight:600;}
+
+/* DECISION CARDS */
+.dc{background:var(--navy);border:1px solid #1a3040;border-radius:5px;padding:9px;cursor:pointer;transition:border-color .2s;margin-bottom:5px;}
+.dc:hover,.dc.sel{border-color:var(--teal);}
+.dc.sel{background:#0d1e2e;}
+.dc.human{border-left:3px solid var(--warn);}
+.dc.auto-done{border-left:3px solid var(--ok);}
+.dc.crit{border-left:3px solid var(--danger);}
+.dc-top{display:flex;align-items:center;gap:5px;margin-bottom:3px;}
+.dc-title{font-weight:700;color:var(--white);font-size:11px;flex:1;}
+.dc-time{font-size:9px;color:var(--gray);}
+.dc-agent{font-size:9px;color:var(--accent);font-weight:600;}
+.dc-desc{font-size:10px;color:var(--gray);}
+.conf-bar{height:3px;background:#1a3040;border-radius:2px;margin-top:5px;}
+.conf-fill{height:100%;border-radius:2px;background:var(--teal);}
+
+/* PROGRESS BAR */
+.prog-bar{background:#1a3040;border-radius:3px;height:5px;width:80px;}
+.prog-fill{height:100%;border-radius:3px;transition:width .8s ease;}
+
+/* AGENT ITEM */
+.agent-item{background:var(--navy);border:1px solid #1a3040;border-radius:5px;padding:7px 9px;display:flex;align-items:center;gap:8px;cursor:pointer;transition:border-color .2s;margin-bottom:5px;}
+.agent-item:hover,.agent-item.sel{border-color:var(--teal);}
+.agent-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.agent-dot.run{background:var(--ok);box-shadow:0 0 5px var(--ok);}
+.agent-dot.warn{background:var(--warn);box-shadow:0 0 5px var(--warn);}
+.agent-dot.busy{background:var(--teal);box-shadow:0 0 5px var(--teal);animation:pulse 1s infinite;}
+.agent-name{font-size:11px;font-weight:700;color:var(--white);}
+.agent-stat{font-size:10px;color:var(--gray);}
+
+/* SENSOR CHART */
+canvas.sensor-chart{width:100%;border:1px solid #1a3040;border-radius:4px;background:#0a1620;display:block;}
+
+/* TOAST */
+#toastContainer{position:fixed;top:54px;right:12px;z-index:9999;display:flex;flex-direction:column;gap:6px;pointer-events:none;}
+.toast{background:#0a1620;border:1px solid var(--teal2);border-radius:6px;padding:10px 14px;min-width:280px;max-width:340px;animation:slideIn .3s ease;pointer-events:auto;box-shadow:0 4px 20px rgba(0,0,0,.5);}
+.toast.danger{border-color:var(--danger);}
+.toast.warn{border-color:var(--warn);}
+.toast.ok{border-color:var(--ok);}
+.toast-title{font-size:11px;font-weight:700;color:var(--white);margin-bottom:3px;}
+.toast-msg{font-size:10px;color:var(--text);}
+.toast-agent{font-size:9px;color:var(--accent);margin-top:2px;}
+@keyframes slideIn{from{transform:translateX(110%);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes fadeOut{from{opacity:1}to{opacity:0;transform:translateX(110%)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{width:14px;height:14px;border:2px solid var(--teal2);border-top-color:transparent;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0;}
+.scanline{position:absolute;height:2px;background:linear-gradient(90deg,transparent,rgba(0,245,212,.35),transparent);animation:scan 3s linear infinite;left:0;right:0;pointer-events:none;}
+@keyframes scan{from{top:0}to{top:100%}}
+
+/* SCROLLBAR */
+::-webkit-scrollbar{width:3px;height:3px;}
+::-webkit-scrollbar-thumb{background:#1a3040;border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div id="toastContainer"></div>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">Air<span>Mind</span></div>
+  <button class="nav-btn active" onclick="nav('dashboard')">⬛ Dashboard</button>
+  <button class="nav-btn" onclick="nav('twin')">🌐 Digital Twin</button>
+  <button class="nav-btn" id="nav-agents" onclick="nav('agents')">🧠 Decision Center<span class="nav-badge" id="badge-agents" style="display:none">0</span></button>
+  <button class="nav-btn" id="nav-disruption" onclick="nav('disruption')">⚡ Disruption</button>
+  <button class="nav-btn" onclick="nav('passenger')">🚶 Passenger Exp.</button>
+  <button class="nav-btn" onclick="nav('maintenance')">🔧 Maintenance</button>
+  <div class="topbar-right">
+    <span style="font-size:10px;color:var(--gray)">FCO Leonardo da Vinci</span>
+    <div class="live-dot"></div>
+    <span style="font-size:10px;color:var(--ok)">LIVE</span>
+    <div class="clock" id="clock">--:--:--</div>
+  </div>
+</div>
+
+<!-- ═══════ SCREEN: DASHBOARD ═══════ -->
+<div class="screen active" id="screen-dashboard">
+  <div class="kpi-row">
+    <div class="kpi-card ok"><div class="kpi-label">OTP</div><div class="kpi-value" id="k-otp">87.4%</div><div class="kpi-trend up" id="k-otp-t">▲ +4.2% vs ieri</div></div>
+    <div class="kpi-card"><div class="kpi-label">Voli attivi</div><div class="kpi-value" id="k-flights">142</div><div class="kpi-sub" id="k-flights-s">68 arr · 74 dep</div></div>
+    <div class="kpi-card warn"><div class="kpi-label">Delay medio (min)</div><div class="kpi-value" id="k-delay">11.2</div><div class="kpi-trend dn" id="k-delay-t">▲ in gestione</div></div>
+    <div class="kpi-card"><div class="kpi-label">Gate Occupancy</div><div class="kpi-value" id="k-gate">91%</div><div class="kpi-sub">4 liberi · 2 manutenzione</div></div>
+    <div class="kpi-card ok"><div class="kpi-label">Decisioni AI / ora</div><div class="kpi-value" id="k-ai">347</div><div class="kpi-sub" id="k-ai-s">98.6% autonome</div></div>
+    <div class="kpi-card"><div class="kpi-label">CO₂ Saved (kg)</div><div class="kpi-value" id="k-co2">2,841</div><div class="kpi-trend up">▲ -18% vs baseline</div></div>
+  </div>
+  <div style="flex:1;display:grid;grid-template-columns:1fr 300px;grid-template-rows:1fr 190px;gap:7px;padding:7px;overflow:hidden;">
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">Movimenti in tempo reale</span>
+        <div style="margin-left:auto;display:flex;gap:5px;">
+          <span class="pill pill-ok" id="arr-count">ARR 68</span>
+          <span class="pill pill-teal" id="dep-count">DEP 74</span>
+          <span class="pill pill-warn" id="del-count">DEL 12</span>
+        </div>
+      </div>
+      <div class="panel-body"><table class="ftable"><thead><tr><th>Volo</th><th>Rotta</th><th>Gate</th><th>TOBT/ELDT</th><th>Stato</th><th>AI Action</th></tr></thead>
+      <tbody id="flightTable"></tbody></table></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">🧠 Agenti Attivi</span><span class="pill pill-ok" style="margin-left:auto;font-size:9px" id="agents-online">8/8 ONLINE</span></div>
+      <div class="panel-body" id="agentListDash"></div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">📊 Throughput Piste (mov/h)</span></div>
+      <div class="panel-body">
+        <div style="display:flex;gap:3px;align-items:flex-end;height:55px;" id="throughputBars"></div>
+        <div style="display:flex;gap:3px;margin-top:2px;" id="throughputLabels"></div>
+        <div style="margin-top:5px;display:flex;gap:12px;">
+          <span style="font-size:10px;color:var(--ok)">● 16R/34L: <span id="rwy1">48</span> mov/h</span>
+          <span style="font-size:10px;color:var(--teal)">● 07/25: <span id="rwy2">32</span> mov/h</span>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">🤖 AI Decision Log</span><span style="margin-left:auto;font-size:9px;color:var(--gray)">live</span></div>
+      <div class="panel-body" id="aiLog"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ SCREEN: DIGITAL TWIN ═══════ -->
+<div class="screen" id="screen-twin">
+  <div style="flex:1;display:grid;grid-template-columns:220px 1fr 240px;gap:7px;padding:7px;overflow:hidden;">
+    <div style="display:flex;flex-direction:column;gap:7px;overflow-y:auto;">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">Digital Twin Status</span></div>
+        <div class="panel-body">
+          <div style="display:flex;flex-direction:column;gap:7px;font-size:11px;">
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--gray);">Sync latency</span><span style="color:var(--ok);font-weight:700;" id="tw-latency">287ms</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--gray);">Entità tracciate</span><span style="color:var(--white);font-weight:700;" id="tw-entities">1,847</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--gray);">Aeromobili</span><span style="color:var(--white);font-weight:700;" id="tw-ac">142</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--gray);">Veicoli GSE</span><span style="color:var(--white);font-weight:700;">438</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:var(--gray);">Sensori IoT</span><span style="color:var(--ok);font-weight:700;">1,267 ✓</span></div>
+            <div style="background:var(--navy);border-radius:4px;padding:6px;border:1px solid #1a3040;margin-top:2px;">
+              <div style="font-size:9px;color:var(--teal);margin-bottom:4px;">LAYER STATUS</div>
+              <div style="display:flex;flex-direction:column;gap:2px;font-size:9px;">
+                <div style="display:flex;justify-content:space-between;"><span style="color:var(--gray);">Physical</span><span class="pill pill-ok" style="font-size:8px;padding:1px 5px;">LIVE</span></div>
+                <div style="display:flex;justify-content:space-between;"><span style="color:var(--gray);">Operational</span><span class="pill pill-ok" style="font-size:8px;padding:1px 5px;">LIVE</span></div>
+                <div style="display:flex;justify-content:space-between;"><span style="color:var(--gray);">Predictive</span><span class="pill pill-ok" style="font-size:8px;padding:1px 5px;">LIVE</span></div>
+                <div style="display:flex;justify-content:space-between;"><span style="color:var(--gray);">Decision</span><span class="pill pill-ok" style="font-size:8px;padding:1px 5px;">LIVE</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="panel" style="flex:1;">
+        <div class="panel-header"><span class="panel-title">⚠ Alert Attivi</span></div>
+        <div class="panel-body" id="twinAlerts" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+    </div>
+    <!-- Map -->
+    <div class="panel" style="position:relative;overflow:hidden;">
+      <div class="panel-header"><span class="panel-title">🌐 Airport Map — FCO Live</span><span style="margin-left:auto;font-size:9px;color:var(--gray);">click aeromobile per dettaglio</span></div>
+      <div style="flex:1;position:relative;overflow:hidden;" id="mapContainer">
+        <div class="scanline"></div>
+        <canvas id="mapCanvas" style="width:100%;height:100%;display:block;cursor:crosshair;"></canvas>
+        <div id="mapTooltip" style="display:none;position:absolute;background:rgba(8,15,24,.96);border:1px solid var(--teal);border-radius:5px;padding:8px 11px;font-size:10px;pointer-events:none;z-index:10;min-width:150px;"></div>
+      </div>
+    </div>
+    <!-- Right -->
+    <div style="display:flex;flex-direction:column;gap:7px;overflow-y:auto;">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">🎯 TOBT Prediction</span></div>
+        <div class="panel-body" id="tobtPanel" style="display:flex;flex-direction:column;gap:4px;font-size:11px;"></div>
+      </div>
+      <div class="panel" style="flex:1;">
+        <div class="panel-header"><span class="panel-title">🌤 Meteo FCO</span></div>
+        <div class="panel-body">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+            <span style="font-size:30px;">🌫️</span>
+            <div><div style="font-size:20px;font-weight:800;color:var(--white);">14°C</div><div style="font-size:10px;color:var(--gray);">Visibilità 4200m</div></div>
+          </div>
+          <div style="background:rgba(239,35,60,.1);border:1px solid rgba(239,35,60,.3);border-radius:4px;padding:7px;margin-bottom:7px;">
+            <div style="font-size:9px;color:var(--danger);font-weight:700;margin-bottom:2px;">⚠ PREVISIONE AI</div>
+            <div style="font-size:10px;color:var(--text);">Nebbia bassa ore 23:30. CAT II possible. Countdown: <span id="disruptCountdown" style="color:var(--warn);font-weight:700;">1:35:00</span></div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+            <div style="background:var(--navy);border-radius:4px;padding:5px;border:1px solid #1a3040;"><div style="font-size:8px;color:var(--gray);">Vento</div><div style="font-size:12px;font-weight:700;color:var(--white);">240°/8kt</div></div>
+            <div style="background:var(--navy);border-radius:4px;padding:5px;border:1px solid #1a3040;"><div style="font-size:8px;color:var(--gray);">QNH</div><div style="font-size:12px;font-weight:700;color:var(--white);">1012hPa</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ SCREEN: DECISION CENTER ═══════ -->
+<div class="screen" id="screen-agents">
+  <div style="flex:1;display:grid;grid-template-columns:270px 1fr;gap:7px;padding:7px;overflow:hidden;">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">Decisioni</span><span class="pill pill-warn" style="margin-left:auto;font-size:9px;" id="pending-count">2 HUMAN</span></div>
+      <div class="panel-body" id="decisionList"></div>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column;">
+      <div style="background:#080F18;padding:11px 14px;border-bottom:1px solid #1a3040;flex-shrink:0;">
+        <div style="font-size:15px;font-weight:800;color:var(--white);margin-bottom:4px;" id="det-title">Seleziona una decisione</div>
+        <div style="display:flex;gap:10px;font-size:10px;" id="det-meta"></div>
+      </div>
+      <div style="flex:1;overflow-y:auto;padding:12px;" id="det-body">
+        <div style="color:var(--gray);font-size:12px;margin-top:20px;text-align:center;">← Seleziona una decisione dalla lista</div>
+      </div>
+      <div style="padding:10px 14px;background:#080F18;border-top:1px solid #1a3040;display:flex;gap:8px;align-items:center;flex-shrink:0;" id="det-actions" style="display:none;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ SCREEN: DISRUPTION ═══════ -->
+<div class="screen" id="screen-disruption">
+  <div id="disruptBanner" style="padding:7px 12px;background:rgba(239,35,60,.08);border-bottom:1px solid rgba(239,35,60,.3);display:flex;align-items:center;gap:10px;flex-shrink:0;">
+    <span style="font-size:14px;animation:pulse 1.5s infinite;">⚡</span>
+    <span style="font-size:12px;font-weight:700;color:var(--danger);">DISRUPTION ALERT:</span>
+    <span style="font-size:12px;color:var(--text);">Nebbia FCO ore 23:30 — Confidenza 78% — 38 voli impattati</span>
+    <span style="margin-left:auto;font-size:10px;color:var(--gray);">Disruption Agent · countdown: <span id="disruptCountdown2" style="color:var(--warn);font-weight:700;">1:35:00</span></span>
+  </div>
+  <div style="flex:1;display:grid;grid-template-columns:1fr 300px;gap:7px;padding:7px;overflow:hidden;">
+    <div style="display:flex;flex-direction:column;gap:7px;overflow:hidden;">
+      <div style="background:linear-gradient(90deg,rgba(0,245,212,.07),transparent);border:1px solid rgba(0,245,212,.25);border-radius:5px;padding:10px 14px;display:flex;align-items:center;gap:12px;flex-shrink:0;">
+        <div class="spinner"></div>
+        <div><div style="font-size:12px;font-weight:700;color:var(--accent);">Monte Carlo Simulation</div><div style="font-size:10px;color:var(--gray);">Valutazione piani contingenza nebbia 23:30–02:00</div></div>
+        <div style="margin-left:auto;text-align:right;"><div style="font-size:22px;font-weight:800;color:var(--accent);" id="simCount">0</div><div style="font-size:9px;color:var(--gray);">scenari</div></div>
+        <div style="text-align:right;"><div style="font-size:16px;font-weight:800;color:var(--ok);" id="simTime">0s</div><div style="font-size:9px;color:var(--gray);">risposta</div></div>
+      </div>
+      <div class="panel" style="flex:1;">
+        <div class="panel-header"><span class="panel-title">📊 Piani di Contingenza</span><span class="pill pill-ok" style="margin-left:auto;font-size:9px;" id="simStatus">IN CALCOLO…</span></div>
+        <div class="panel-body" id="scenarioList" style="display:flex;flex-direction:column;gap:7px;"></div>
+        <div style="padding:9px 10px;border-top:1px solid #1a3040;display:flex;gap:7px;flex-shrink:0;">
+          <button class="btn btn-ok" id="activatePlanBtn" onclick="activatePlan()">⚡ Attiva Piano ALFA</button>
+          <button class="btn btn-teal" onclick="notifyAll()">📤 Notifica Stakeholder</button>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:7px;overflow-y:auto;">
+      <div class="panel" style="flex:0 0 auto;">
+        <div class="panel-header"><span class="panel-title">✈ Voli Impattati</span><span class="pill pill-danger" style="margin-left:auto;font-size:9px;">38</span></div>
+        <div class="panel-body" id="impactedFlights" style="display:flex;flex-direction:column;gap:4px;font-size:10px;"></div>
+      </div>
+      <div class="panel" style="flex:1;">
+        <div class="panel-header"><span class="panel-title">📣 Stakeholder</span></div>
+        <div class="panel-body" id="stakeholderPanel" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ SCREEN: PASSENGER ═══════ -->
+<div class="screen" id="screen-passenger">
+  <div class="kpi-row">
+    <div class="kpi-card ok"><div class="kpi-label">Pax in aeroporto</div><div class="kpi-value" id="p-pax">14,280</div><div class="kpi-sub">+820 vs previsione</div></div>
+    <div class="kpi-card warn"><div class="kpi-label">Attesa Security (min)</div><div class="kpi-value" id="p-sec">12</div><div class="kpi-trend dn" id="p-sec-t">soglia 15 min</div></div>
+    <div class="kpi-card ok"><div class="kpi-label">Boarding completati</div><div class="kpi-value" id="p-board">91%</div><div class="kpi-sub">26 voli on-time</div></div>
+    <div class="kpi-card ok"><div class="kpi-label">Bagagli on-time</div><div class="kpi-value">98.3%</div><div class="kpi-sub">entro 20 min arrivo</div></div>
+    <div class="kpi-card ok"><div class="kpi-label">NPS Live</div><div class="kpi-value" id="p-nps">+67</div><div class="kpi-trend up">▲ +5 vs ieri</div></div>
+    <div class="kpi-card"><div class="kpi-label">Notifiche AI inviate</div><div class="kpi-value" id="p-notif">2,841</div><div class="kpi-sub">gate · delay · boarding</div></div>
+  </div>
+  <div style="flex:1;display:grid;grid-template-columns:1fr 1fr 310px;gap:7px;padding:7px;overflow:hidden;">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">🔥 Heatmap Flussi Terminal</span></div>
+      <div class="panel-body" style="display:flex;flex-direction:column;gap:5px;">
+        <canvas id="heatCanvas" style="width:100%;border-radius:4px;border:1px solid #1a3040;" height="300"></canvas>
+        <div id="heatAlert" style="background:rgba(239,35,60,.1);border:1px solid rgba(239,35,60,.3);border-radius:4px;padding:7px;font-size:10px;">
+          <div style="color:var(--danger);font-weight:700;margin-bottom:2px;">⚠ T1 Airside congesto</div>
+          <div style="color:var(--text);">Passenger Agent: apertura corsia aggiuntiva security consigliata</div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">🛫 Stato Boarding</span></div>
+      <div class="panel-body" id="boardingTable" style="display:flex;flex-direction:column;gap:5px;"></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:7px;overflow-y:auto;">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">📱 Notifiche AI</span></div>
+        <div class="panel-body" id="paxNotifs" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+      <div class="panel" style="flex:1;">
+        <div class="panel-header"><span class="panel-title">💬 Sentiment</span></div>
+        <div class="panel-body">
+          <div style="display:flex;gap:10px;justify-content:space-around;text-align:center;margin-bottom:10px;">
+            <div><div style="font-size:26px;font-weight:800;color:var(--ok);" id="s-nps">+67</div><div style="font-size:8px;color:var(--gray);">NPS</div></div>
+            <div><div style="font-size:26px;font-weight:800;color:var(--teal);">4.3</div><div style="font-size:8px;color:var(--gray);">Rating</div></div>
+            <div><div style="font-size:26px;font-weight:800;color:var(--white);" id="s-reviews">382</div><div style="font-size:8px;color:var(--gray);">Review</div></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:3px;">
+            <div style="display:flex;align-items:center;gap:5px;font-size:10px;"><span>😊</span><div style="flex:1;background:#1a3040;border-radius:2px;height:5px;"><div style="background:var(--ok);height:100%;border-radius:2px;" id="sent-pos" style="width:72%"></div></div><span style="color:var(--gray);width:26px;" id="sent-pos-pct">72%</span></div>
+            <div style="display:flex;align-items:center;gap:5px;font-size:10px;"><span>😐</span><div style="flex:1;background:#1a3040;border-radius:2px;height:5px;"><div style="background:var(--warn);height:100%;border-radius:2px;" id="sent-neu" style="width:19%"></div></div><span style="color:var(--gray);width:26px;" id="sent-neu-pct">19%</span></div>
+            <div style="display:flex;align-items:center;gap:5px;font-size:10px;"><span>😞</span><div style="flex:1;background:#1a3040;border-radius:2px;height:5px;"><div style="background:var(--danger);height:100%;border-radius:2px;" id="sent-neg" style="width:9%"></div></div><span style="color:var(--gray);width:26px;" id="sent-neg-pct">9%</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ SCREEN: MAINTENANCE ═══════ -->
+<div class="screen" id="screen-maintenance">
+  <div class="kpi-row">
+    <div class="kpi-card ok"><div class="kpi-label">Asset monitorati</div><div class="kpi-value">1,284</div><div class="kpi-sub">sensori IoT attivi</div></div>
+    <div class="kpi-card warn"><div class="kpi-label">Alert predittivi</div><div class="kpi-value" id="m-alerts">3</div><div class="kpi-sub">1 critico · 2 warning</div></div>
+    <div class="kpi-card ok"><div class="kpi-label">Disponibilità BHS</div><div class="kpi-value" id="m-bhs">99.1%</div><div class="kpi-trend up">▲ target 99%</div></div>
+    <div class="kpi-card ok"><div class="kpi-label">MTBF medio (ore)</div><div class="kpi-value">2,847</div><div class="kpi-trend up">▲ +12% vs baseline</div></div>
+    <div class="kpi-card ok"><div class="kpi-label">Guasti prevenuti YTD</div><div class="kpi-value">94%</div><div class="kpi-sub">47 su 50 eventi</div></div>
+    <div class="kpi-card"><div class="kpi-label">Manutenzioni oggi</div><div class="kpi-value" id="m-sched">7</div><div class="kpi-sub">pianificate dall'AI</div></div>
+  </div>
+  <div style="flex:1;display:grid;grid-template-columns:290px 1fr 260px;gap:7px;padding:7px;overflow:hidden;">
+    <div class="panel">
+      <div class="panel-header"><span class="panel-title">⚙️ Asset Status</span><span class="pill pill-warn" style="margin-left:auto;font-size:9px;">3 ALERT</span></div>
+      <div class="panel-body" id="assetList" style="display:flex;flex-direction:column;gap:5px;"></div>
+    </div>
+    <div class="panel" style="display:flex;flex-direction:column;">
+      <div class="panel-header"><span class="panel-title" id="sensorTitle">📡 Sensori — BHS Conveyor T3-B</span><span class="pill pill-danger" id="sensorStatusPill" style="margin-left:auto;font-size:9px;">CRITICAL</span></div>
+      <div class="panel-body" style="display:flex;flex-direction:column;gap:8px;">
+        <div><div style="font-size:9px;color:var(--gray);text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;">Vibrazione (mm/s) — 24h</div>
+        <canvas id="vibChart" class="sensor-chart" height="80"></canvas></div>
+        <div><div style="font-size:9px;color:var(--gray);text-transform:uppercase;letter-spacing:.6px;margin-bottom:4px;">Temperatura motore (°C) — 24h</div>
+        <canvas id="tempChart" class="sensor-chart" height="70"></canvas></div>
+        <div style="background:rgba(0,245,212,.06);border:1px solid rgba(0,245,212,.2);border-radius:5px;padding:9px;">
+          <div style="font-size:9px;color:var(--accent);font-weight:700;margin-bottom:4px;">🧠 Maintenance Agent — Analisi</div>
+          <div style="font-size:10px;color:var(--text);line-height:1.5;" id="maintXAI">Il segnale di vibrazione del conveyor <strong style="color:var(--white)">T3-B</strong> ha superato la soglia di <strong style="color:var(--danger)">3.2σ</strong>. Probabilità guasto: <strong style="color:var(--danger)">87%</strong> nelle prossime 6–8h. Window ottimale: <strong style="color:var(--accent)">03:00–05:00</strong>.</div>
+        </div>
+        <div style="display:flex;gap:7px;flex-shrink:0;">
+          <button class="btn btn-ok" onclick="confirmMaint()">✓ Conferma intervento 03:00</button>
+          <button class="btn btn-teal">📋 Ordine di lavoro</button>
+        </div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:7px;overflow-y:auto;">
+      <div class="panel">
+        <div class="panel-header"><span class="panel-title">📅 Schedule Oggi</span></div>
+        <div class="panel-body" id="maintSchedule" style="display:flex;flex-direction:column;gap:4px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
+<script>
+// ═══════════════════════════════════════════════
+// CENTRAL STATE
+// ═══════════════════════════════════════════════
+const S = {
+  tick: 0,
+  disruption: { active: true, secondsLeft: 5700 }, // ~1h35m
+  simCount: 0, simDone: false, planActive: false,
+  pendingDecisions: 2,
+  aiDecisionsPerHour: 347,
+  otp: 87.4, delay: 11.2, co2: 2841,
+  boardingProgress: { 'LH238': 92, 'AZ610': 65, 'U23417': 38, 'AZ080': 5 },
+  securityWait: 12,
+  vibData: [], tempData: [],   // sensor history
+  flights: [
+    { id:'AZ610', route:'DEP·MXP', dest:'Milano LIN', gate:'B22', time:'22:10', status:'ON TIME', statusClass:'ok', action:'Nominale', actionColor:'var(--teal)', delay:0 },
+    { id:'EI572', route:'ARR·DUB', dest:'Dublino',   gate:'C14', time:'22:05', status:'DEL +8',  statusClass:'warn', action:'🔄 TOBT rettificato', actionColor:'var(--warn)', delay:8 },
+    { id:'LH238', route:'DEP·FRA', dest:'Francoforte',gate:'A08', time:'21:58', status:'BOARDING',statusClass:'teal', action:'✓ Sequenza OK', actionColor:'var(--ok)', delay:0 },
+    { id:'U23417',route:'DEP·STN', dest:'Londra STN',gate:'B31', time:'22:20', status:'ON TIME', statusClass:'ok', action:'Nominale', actionColor:'var(--teal)', delay:0 },
+    { id:'FR8823',route:'ARR·BGY', dest:'Bergamo',   gate:'D02', time:'22:15', status:'DEL +22', statusClass:'danger', action:'⚡ Gate swap B31→D02', actionColor:'var(--danger)', delay:22 },
+    { id:'W61984',route:'DEP·WMI', dest:'Varsavia',  gate:'C07', time:'22:35', status:'ON TIME', statusClass:'ok', action:'Nominale', actionColor:'var(--teal)', delay:0 },
+    { id:'AZ080', route:'DEP·JFK', dest:'New York JFK',gate:'E01',time:'22:45',status:'FUELING', statusClass:'teal', action:'✓ Turnaround 94%', actionColor:'var(--ok)', delay:0 },
+    { id:'IB3254',route:'ARR·MAD', dest:'Madrid',    gate:'B18', time:'22:08', status:'DEL +5',  statusClass:'warn', action:'Monitoraggio', actionColor:'var(--teal)', delay:5 },
+    { id:'KL1606',route:'ARR·AMS', dest:'Amsterdam', gate:'A12', time:'22:30', status:'ON TIME', statusClass:'ok', action:'Nominale', actionColor:'var(--teal)', delay:0 },
+    { id:'AF1102',route:'DEP·CDG', dest:'Parigi CDG',gate:'B25', time:'22:55', status:'SCHED.',  statusClass:'gray', action:'In attesa', actionColor:'var(--gray)', delay:0 },
+  ],
+  agents: [
+    { icon:'✈️', name:'DMAN Agent',       stat:'74 partenze · TSAT ottimizzato', dot:'run', actions:347 },
+    { icon:'🛬', name:'AMAN Agent',       stat:'Sequenza arrivi · metering ENAV', dot:'run', actions:124 },
+    { icon:'🛣️', name:'SMAN Agent',      stat:'12 movimenti · 0 conflitti', dot:'run', actions:89 },
+    { icon:'🚪', name:'Resource Agent',   stat:'Gate 91% · 2 swap eseguiti', dot:'run', actions:203 },
+    { icon:'🚶', name:'Passenger Agent',  stat:'14.2K pax · code ok', dot:'run', actions:67 },
+    { icon:'⚡', name:'Disruption Agent', stat:'Monitoraggio meteo attivo', dot:'warn', actions:12 },
+    { icon:'🔧', name:'Maintenance Agent',stat:'BHS ok · 1 alert predittivo', dot:'run', actions:31 },
+    { icon:'🎛️', name:'Orchestrator',    stat:'Coordinamento · 347 dec/h', dot:'run', actions:512 },
+  ],
+  decisions: [
+    { id:'d1', type:'human', title:'Gate swap FR8823', agent:'🚪 Resource Agent', time:'21:53', desc:'Riassegnazione gate B31→D02 richiede approvazione (22 pax connettivi)', conf:91, done:false,
+      detail: { situation:'FR8823 ARR BGY in ritardo +22min. Gate B31 occupato da U23417.', action:'Nuovo gate D02 (libero). Bus shuttle allocato. Handler notificato.', impact:'+19/22 connettivi salvati · €4,200 costo evitato · 0 voli secondari impattati', xai:'Il Resource Agent ha simulato 1,200 scenari in 4.2s. Gate D02 è Pareto-ottimale: massimizza connettivi salvati minimizzando impatto operativo. Escalated perché delta-distanza pax >300m.', flightId:'FR8823' }},
+    { id:'d2', type:'crit', title:'Piano nebbia 23:30', agent:'⚡ Disruption Agent', time:'21:54', desc:'Piano contingenza meteo: 38 voli impattati. Autorizzazione ops manager.', conf:78, done:false,
+      detail: { situation:'Nebbia bassa prevista FCO 23:30–02:00. Visibilità 400–800m. 38 voli a rischio.', action:'Piano ALFA: CAT II ops, TSAT buffer +8min, 4 divert CIA, AMAN metering -3min.', impact:'-78% delay propagato · 34/38 voli salvati · €82k costo evitato', xai:'Disruption Agent ha simulato 1,847 scenari Monte Carlo in 78s. Piano ALFA selezionato come ottimale con confidenza 78%. Richiesta approvazione per impatto sistemico su 38 voli.', flightId:null }},
+    { id:'d3', type:'auto-done', title:'TSAT sequence 22:00', agent:'✈️ DMAN Agent', time:'21:52', desc:'Sequenza TSAT 22:00–22:30 ottimizzata. -7min taxi medio. Eseguita.', conf:97, done:true, detail:null },
+    { id:'d4', type:'auto-done', title:'BHS manutenzione 03:00', agent:'🔧 Maintenance Agent', time:'21:48', desc:'Conveyor T3-B: manutenzione preventiva schedulata 03:00. Eseguita.', conf:87, done:true, detail:null },
+    { id:'d5', type:'auto-done', title:'GPU #07 → AZ080', agent:'🚪 Resource Agent', time:'21:44', desc:'GPU #07 assegnata gate E01. -840kg CO2 vs APU. Eseguita.', conf:99, done:true, detail:null },
+  ],
+  aiLog: [
+    { time:'21:54:21', agent:'DMAN', msg:'TSAT FR8823 rettificato 22:10→<em>22:32</em>. Gate swap eseguito D02.' },
+    { time:'21:53:58', agent:'AMAN', msg:'Sequenza arrivi 22:00–22:30 ottimizzata. EI572 slot -4min.' },
+    { time:'21:53:12', agent:'DISRUPT', msg:'⚠ Nebbia prevista 23:30. <em>Simulazione 1,847 scenari</em> completata.' },
+    { time:'21:52:44', agent:'MAINT', msg:'Vibrazione BHS T3-B: 3.2σ. Manutenzione schedulata 03:00.' },
+    { time:'21:51:33', agent:'RESRC', msg:'GPU #07 assegnata AZ080 gate E01. Catering truck rerouted.' },
+  ],
+  selectedDecision: null,
+  selectedAsset: 'BHS Conveyor T3-B',
+  maintConfirmed: false,
+  paxNotifs: [
+    { title:'Gate change FR8823', msg:'B31→D02 · 186 pax · SMS+App', time:'21:53', ok:true },
+    { title:'Boarding aperto AZ610', msg:'Gate B22 · 180 pax', time:'21:48', ok:true },
+    { title:'Delay EI572 +8min', msg:'Nuova boarding 22:13 · pax informati', time:'21:45', ok:true },
+  ],
+  throughputHistory: [45,55,70,60,80,75,88,92,85,78,70,65],
+  stakeholders: [
+    { name:'ENAV / ATC', desc:'Notifica metering CAT II', notified:false },
+    { name:'Handler (Avio, Swissport)', desc:'Pre-briefing LVP procedure', notified:false },
+    { name:'ITA Airways / Alitalia', desc:'Crew warning + schedule change', notified:false },
+    { name:'ADR Passenger Exp.', desc:'FIDS + app aggiornamento', notified:false },
+  ],
+};
+
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+function nav(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  const names = ['dashboard','twin','agents','disruption','passenger','maintenance'];
+  document.querySelectorAll('.nav-btn')[names.indexOf(name)].classList.add('active');
+  if (name === 'twin') { setTimeout(renderMap, 50); }
+  if (name === 'maintenance') { setTimeout(() => { renderVibChart(); renderTempChart(); }, 50); }
+  if (name === 'passenger') { setTimeout(renderHeatmap, 50); }
+}
+
+// ═══════════════════════════════════════════════
+// TOAST SYSTEM
+// ═══════════════════════════════════════════════
+function toast(title, msg, agent, type='info') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<div class="toast-title">${title}</div><div class="toast-msg">${msg}</div>${agent?`<div class="toast-agent">🤖 ${agent}</div>`:''}`;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => { el.style.animation='fadeOut .4s ease forwards'; setTimeout(()=>el.remove(),400); }, 4500);
+}
+
+// ═══════════════════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════════════════
+function updateClock() {
+  const n = new Date();
+  document.getElementById('clock').textContent =
+    String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0')+':'+String(n.getSeconds()).padStart(2,'0');
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ═══════════════════════════════════════════════
+// DECISION CENTER BADGE
+// ═══════════════════════════════════════════════
+function updateBadge() {
+  const pending = S.decisions.filter(d=>!d.done && d.type!=='auto-done').length;
+  const badge = document.getElementById('badge-agents');
+  if (pending > 0) { badge.style.display='flex'; badge.textContent=pending; }
+  else { badge.style.display='none'; }
+  const el = document.getElementById('pending-count');
+  if(el) el.textContent = pending + ' HUMAN';
+}
+
+// ═══════════════════════════════════════════════
+// RENDER FLIGHT TABLE
+// ═══════════════════════════════════════════════
+function renderFlightTable() {
+  const tb = document.getElementById('flightTable');
+  if (!tb) return;
+  tb.innerHTML = S.flights.map(f => `
+    <tr>
+      <td><div class="fl">${f.id}</div><div class="route">${f.route}</div></td>
+      <td style="color:var(--gray);font-size:11px;">${f.dest}</td>
+      <td style="color:var(--teal);font-weight:600;">${f.gate}</td>
+      <td style="font-size:11px;">${f.time}</td>
+      <td><span class="pill pill-${f.statusClass}">${f.status}</span></td>
+      <td style="font-size:10px;color:${f.actionColor};">${f.action}</td>
+    </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+// RENDER AGENT LIST (dashboard)
+// ═══════════════════════════════════════════════
+function renderAgentListDash() {
+  const el = document.getElementById('agentListDash');
+  if (!el) return;
+  el.innerHTML = S.agents.map(a => `
+    <div class="agent-item" onclick="nav('agents')">
+      <span style="font-size:16px;width:24px;text-align:center;">${a.icon}</span>
+      <div style="flex:1;"><div class="agent-name">${a.name}</div><div class="agent-stat">${a.stat}</div></div>
+      <div class="agent-dot ${a.dot}"></div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+// RENDER AI LOG
+// ═══════════════════════════════════════════════
+function renderAiLog() {
+  const el = document.getElementById('aiLog');
+  if (!el) return;
+  el.innerHTML = S.aiLog.slice(0,8).map(l => `
+    <div class="log-item">
+      <span class="log-time">${l.time}</span>
+      <span class="log-agent">${l.agent}</span>
+      <span class="log-msg">${l.msg}</span>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+// RENDER THROUGHPUT BARS
+// ═══════════════════════════════════════════════
+function renderThroughput() {
+  const bars = document.getElementById('throughputBars');
+  const labels = document.getElementById('throughputLabels');
+  if (!bars) return;
+  const hours = ['09','10','11','12','13','14','15','16','17','18','19','20'];
+  const max = Math.max(...S.throughputHistory);
+  bars.innerHTML = S.throughputHistory.map((v,i) => {
+    const isNow = i === 7;
+    const pct = (v/max*100).toFixed(0);
+    const color = isNow ? 'var(--accent)' : 'var(--teal2)';
+    return `<div style="flex:1;background:${color};border-radius:2px 2px 0 0;height:${pct}%;opacity:0.85;transition:height .5s;"></div>`;
+  }).join('');
+  if(labels) labels.innerHTML = hours.map(h=>`<div style="flex:1;font-size:8px;color:var(--gray);text-align:center;">${h}</div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+// RENDER DECISION LIST
+// ═══════════════════════════════════════════════
+function renderDecisionList() {
+  const el = document.getElementById('decisionList');
+  if (!el) return;
+  el.innerHTML = S.decisions.map(d => `
+    <div class="dc ${d.type} ${S.selectedDecision===d.id?'sel':''}" onclick="selectDecision('${d.id}')">
+      <div class="dc-top">
+        <span class="pill pill-${d.type==='human'?'warn':d.type==='crit'?'danger':'ok'}" style="font-size:9px;">${d.done?'✓ AUTO':d.type==='human'?'⚠ HUMAN':'🔴 CRITICAL'}</span>
+        <span class="dc-title">${d.title}</span>
+        <span class="dc-time">${d.time}</span>
+      </div>
+      <div class="dc-agent">${d.agent}</div>
+      <div class="dc-desc">${d.desc}</div>
+      <div class="conf-bar"><div class="conf-fill" style="width:${d.conf}%;background:${d.type==='crit'?'var(--warn)':'var(--teal)'};"></div></div>
+    </div>`).join('');
+}
+
+function selectDecision(id) {
+  S.selectedDecision = id;
+  const d = S.decisions.find(x=>x.id===id);
+  renderDecisionList();
+  const title = document.getElementById('det-title');
+  const meta  = document.getElementById('det-meta');
+  const body  = document.getElementById('det-body');
+  const acts  = document.getElementById('det-actions');
+  if (!d || !d.detail) {
+    title.textContent = d.title;
+    meta.innerHTML = '';
+    body.innerHTML = `<div style="color:var(--ok);font-size:12px;margin-top:20px;text-align:center;">✓ Decisione eseguita autonomamente dall'AI</div>`;
+    acts.innerHTML = '';
+    return;
+  }
+  title.textContent = d.title;
+  meta.innerHTML = `
+    <div style="display:flex;gap:4px;"><span style="color:var(--gray);">Agente:</span><span style="color:var(--accent);font-weight:600;">${d.agent}</span></div>
+    <div style="display:flex;gap:4px;"><span style="color:var(--gray);">Confidenza:</span><span style="color:var(--accent);font-weight:600;">${d.conf}%</span></div>
+    <div style="display:flex;gap:4px;"><span style="color:var(--gray);">Stato:</span><span style="color:${d.done?'var(--ok)':'var(--warn)'};font-weight:600;">${d.done?'Eseguita':'In attesa approvazione'}</span></div>`;
+  body.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+      <div style="background:var(--navy);border:1px solid #1a3040;border-radius:5px;padding:9px;">
+        <div style="font-size:9px;color:var(--teal);text-transform:uppercase;font-weight:700;margin-bottom:5px;">Situazione</div>
+        <div style="font-size:11px;color:var(--text);line-height:1.5;">${d.detail.situation}</div>
+      </div>
+      <div style="background:var(--navy);border:1px solid #1a3040;border-radius:5px;padding:9px;">
+        <div style="font-size:9px;color:var(--teal);text-transform:uppercase;font-weight:700;margin-bottom:5px;">Azione proposta</div>
+        <div style="font-size:11px;color:var(--text);line-height:1.5;">${d.detail.action}</div>
+      </div>
+      <div style="background:var(--navy);border:1px solid #1a3040;border-radius:5px;padding:9px;">
+        <div style="font-size:9px;color:var(--teal);text-transform:uppercase;font-weight:700;margin-bottom:5px;">Impatto stimato</div>
+        <div style="font-size:11px;color:var(--ok);line-height:1.5;">${d.detail.impact}</div>
+      </div>
+      <div style="background:rgba(0,245,212,.06);border:1px solid rgba(0,245,212,.2);border-radius:5px;padding:9px;">
+        <div style="font-size:9px;color:var(--accent);text-transform:uppercase;font-weight:700;margin-bottom:5px;">🧠 XAI — Ragionamento</div>
+        <div style="font-size:11px;color:var(--text);line-height:1.5;">${d.detail.xai}</div>
+      </div>
+    </div>`;
+  if (!d.done) {
+    acts.innerHTML = `
+      <button class="btn btn-ok" onclick="approveDecision('${d.id}')">✓ Approva ed Esegui</button>
+      <button class="btn btn-danger" onclick="rejectDecision('${d.id}')">✗ Rifiuta</button>
+      <span style="font-size:10px;color:var(--gray);margin-left:auto;">Urgenza: entro 8 min</span>`;
+  } else {
+    acts.innerHTML = `<span style="font-size:11px;color:var(--ok);">✓ Decisione già eseguita autonomamente</span>`;
+  }
+}
+
+function approveDecision(id) {
+  const d = S.decisions.find(x=>x.id===id);
+  if (!d) return;
+  d.done = true; d.type = 'auto-done';
+  // Side effect on flight table
+  if (d.detail && d.detail.flightId) {
+    const f = S.flights.find(x=>x.id===d.detail.flightId);
+    if(f) { f.status='CONFIRMED'; f.statusClass='ok'; f.action='✓ Gate D02 confermato'; f.actionColor='var(--ok)'; }
+  }
+  S.pendingDecisions = Math.max(0, S.pendingDecisions-1);
+  const now = new Date(); const ts = String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+  S.aiLog.unshift({ time:ts, agent:'HUMAN', msg:`✓ <em>${d.title}</em> approvata dall'operatore. Esecuzione in corso.` });
+  S.aiDecisionsPerHour++;
+  toast('✓ Decisione approvata', d.title + ' · In esecuzione', d.agent, 'ok');
+  renderDecisionList(); renderFlightTable(); renderAiLog(); updateBadge(); selectDecision(id);
+}
+
+function rejectDecision(id) {
+  const d = S.decisions.find(x=>x.id===id);
+  if (!d) return;
+  d.done = true; d.type = 'auto-done'; d.desc = '✗ Rifiutata dall\'operatore. AI in ricalcolo alternativa.';
+  S.pendingDecisions = Math.max(0, S.pendingDecisions-1);
+  const now = new Date(); const ts = String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+  S.aiLog.unshift({ time:ts, agent:'HUMAN', msg:`✗ <em>${d.title}</em> rifiutata. Disruption Agent: ricalcolo alternativa.` });
+  toast('Decisione rifiutata', d.title + ' · Agente in ricalcolo alternativa', d.agent, 'warn');
+  renderDecisionList(); renderAiLog(); updateBadge(); selectDecision(id);
+}
+
+// ═══════════════════════════════════════════════
+// DISRUPTION COUNTDOWN
+// ═══════════════════════════════════════════════
+function formatCountdown(secs) {
+  const h = Math.floor(secs/3600);
+  const m = Math.floor((secs%3600)/60);
+  const s = secs%60;
+  return `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+function renderDisruptionScreen() {
+  const el1 = document.getElementById('disruptCountdown');
+  const el2 = document.getElementById('disruptCountdown2');
+  const ct = formatCountdown(S.disruption.secondsLeft);
+  if(el1) el1.textContent = ct;
+  if(el2) el2.textContent = ct;
+
+  // Sim count animation
+  if (S.simCount < 1847) {
+    S.simCount = Math.min(1847, S.simCount + Math.floor(Math.random()*120+60));
+    const sc = document.getElementById('simCount'); if(sc) sc.textContent = S.simCount.toLocaleString('it');
+    const simT = document.getElementById('simTime'); if(simT) simT.textContent = Math.round(S.simCount/24) + 's';
+    if (S.simCount >= 1847 && !S.simDone) {
+      S.simDone = true;
+      const ss = document.getElementById('simStatus'); if(ss) { ss.textContent='COMPLETATA'; ss.className='pill pill-ok'; }
+    }
+  }
+
+  // Scenarios
+  const sl = document.getElementById('scenarioList');
+  if (sl && sl.children.length === 0) {
+    const scenarios = [
+      { rank:1, name:'Piano ALFA — CAT II anticipate', desc:'CAT II briefing 22:45 · TSAT +8min · AMAN -3min · 4 divert CIA', delay:'-78%', saved:'34/38', cost:'€82k', conf:78, confColor:'var(--ok)' },
+      { rank:2, name:'Piano BRAVO — Delay progressivo', desc:'TSAT +15min · No divert · Rischeduling wave departure', delay:'-52%', saved:'29/38', cost:'€51k', conf:60, confColor:'var(--teal)' },
+      { rank:3, name:'Piano CHARLIE — Consolidamento', desc:'Sospensione dep 23:15–00:30 · 12 divert CIA/NAP', delay:'-28%', saved:'21/38', cost:'€24k', conf:31, confColor:'var(--gray)' },
+    ];
+    sl.innerHTML = scenarios.map(sc => `
+      <div style="display:flex;align-items:center;gap:10px;background:var(--navy);border:1px solid ${sc.rank===1?'var(--ok)':'#1a3040'};border-radius:5px;padding:10px;">
+        <div style="width:28px;height:28px;border-radius:50%;background:rgba(${sc.rank===1?'6,214,160':sc.rank===2?'0,180,216':'74,101,128'},.2);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800;color:${sc.rank===1?'var(--ok)':sc.rank===2?'var(--teal)':'var(--gray)'};flex-shrink:0;">${sc.rank}</div>
+        <div style="flex:1;"><div style="font-size:12px;font-weight:700;color:var(--white);">${sc.name}</div><div style="font-size:10px;color:var(--gray);">${sc.desc}</div></div>
+        <div style="text-align:right;"><div style="font-size:16px;font-weight:800;color:${sc.rank===1?'var(--ok)':sc.rank===2?'var(--warn)':'var(--danger)'};">${sc.delay}</div><div style="font-size:9px;color:var(--gray);">delay</div></div>
+        <div style="text-align:right;"><div style="font-size:13px;font-weight:700;color:${sc.rank===1?'var(--ok)':sc.rank===2?'var(--warn)':'var(--danger)'};">${sc.saved}</div><div style="font-size:9px;color:var(--gray);">salvati</div></div>
+        <div style="text-align:center;width:60px;">
+          <svg width="56" height="56"><circle cx="28" cy="28" r="22" fill="none" stroke="#1a3040" stroke-width="5" transform="rotate(-90 28 28)"/><circle cx="28" cy="28" r="22" fill="none" stroke="${sc.confColor}" stroke-width="5" stroke-dasharray="${Math.round(2*Math.PI*22)}" stroke-dashoffset="${Math.round(2*Math.PI*22*(1-sc.conf/100))}" transform="rotate(-90 28 28)"/><text x="28" y="33" text-anchor="middle" fill="${sc.confColor}" font-size="11" font-weight="bold">${sc.conf}%</text></svg>
+        </div>
+      </div>`).join('');
+  }
+
+  // Impacted flights
+  const ifl = document.getElementById('impactedFlights');
+  if(ifl && ifl.children.length===0) {
+    const imp=[['AZ082','DEP·LAX','TSAT +12min','warn'],['DL204','ARR·JFK','DIVERT CIA','ok'],['U28002','DEP·LGW','TSAT +18min','warn'],['LX1726','ARR·ZRH','Hold +20min','ok'],['IB3256','ARR·MAD','Hold +15min','ok'],['FR3344','ARR·BGY','DIVERT CIA','ok']];
+    ifl.innerHTML = imp.map(([id,rt,act,cl])=>`
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid #1a3040;">
+        <span style="font-weight:700;color:var(--white);font-size:11px;">${id}</span>
+        <span class="pill pill-${cl}" style="font-size:9px;">${act}</span>
+        <span style="color:var(--teal);font-size:10px;">${rt}</span>
+      </div>`).join('')+'<div style="font-size:9px;color:var(--gray);margin-top:4px;">+ 32 altri voli</div>';
+  }
+
+  // Stakeholders
+  const sh = document.getElementById('stakeholderPanel');
+  if(sh) sh.innerHTML = S.stakeholders.map(s=>`
+    <div style="background:var(--navy);border-radius:4px;padding:7px;border:1px solid #1a3040;">
+      <div style="font-size:11px;font-weight:700;color:var(--white);margin-bottom:2px;">${s.name}</div>
+      <div style="font-size:10px;color:var(--gray);">${s.desc}</div>
+      <span class="pill pill-${s.notified?'ok':'warn'}" style="font-size:9px;margin-top:3px;display:inline-block;">${s.notified?'✓ INVIATO':'IN ATTESA'}</span>
+    </div>`).join('');
+}
+
+function activatePlan() {
+  S.planActive = true;
+  const btn = document.getElementById('activatePlanBtn');
+  if(btn) { btn.textContent='✓ Piano ALFA Attivo'; btn.disabled=true; btn.style.background='var(--ok)'; }
+  toast('⚡ Piano ALFA Attivato', 'CAT II briefing avviato · TSAT buffer applicato · 4 divert CIA', 'Disruption Agent', 'ok');
+  S.stakeholders.forEach(s=>s.notified=true);
+  const now = new Date(); const ts = String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+  S.aiLog.unshift({ time:ts, agent:'DISRUPT', msg:'✓ <em>Piano ALFA attivato</em>. TSAT buffer +8min applicato su 38 voli. Stakeholder notificati.' });
+  renderAiLog(); renderDisruptionScreen();
+}
+
+function notifyAll() {
+  S.stakeholders.forEach(s=>s.notified=true);
+  toast('📤 Notifiche inviate', 'Tutti gli stakeholder aggiornati sul Piano ALFA', 'Disruption Agent', 'ok');
+  renderDisruptionScreen();
+}
+
+// ═══════════════════════════════════════════════
+// MAP (Canvas)
+// ═══════════════════════════════════════════════
+function renderMap() {
+  const canvas = document.getElementById('mapCanvas');
+  if (!canvas) return;
+  const container = document.getElementById('mapContainer');
+  canvas.width = container.offsetWidth;
+  canvas.height = container.offsetHeight;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  const c = { navy:'#0a1620', teal:'#0077A8', teal2:'#00B4D8', accent:'#00F5D4', ok:'#06D6A0', warn:'#FFB703', danger:'#EF233C', gray:'#1E2F3F', grayT:'#4A6580', white:'#F0F7FA' };
+
+  // Background
+  ctx.fillStyle = c.navy; ctx.fillRect(0,0,W,H);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(26,48,64,.4)'; ctx.lineWidth=.5;
+  for(let x=0;x<W;x+=40){ ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke(); }
+  for(let y=0;y<H;y+=40){ ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke(); }
+
+  // Runways
+  const rw = (x1p,y1p,x2p,y2p,lbl1,lbl2)=>{
+    const x1=W*x1p, y1=H*y1p, x2=W*x2p, y2=H*y2p;
+    ctx.fillStyle='#1a3040'; ctx.strokeStyle=c.teal;ctx.lineWidth=.8;
+    const thick=y1===y2?H*.03:W*.025;
+    ctx.fillRect(x1,y1-thick/2,x2-x1,thick); ctx.strokeRect(x1,y1-thick/2,x2-x1,thick);
+    ctx.fillStyle=c.teal2;ctx.font='bold 9px Arial';ctx.textAlign='left';
+    ctx.fillText(lbl1,x1+4,y1-3); ctx.textAlign='right'; ctx.fillText(lbl2,x2-4,y1-3);
+  };
+  rw(.05,.16,.95,.16,'16R','34L'); rw(.05,.84,.95,.84,'07','25');
+
+  // Taxiways
+  ctx.strokeStyle='rgba(26,72,100,.7)';ctx.lineWidth=1.5;ctx.setLineDash([]);
+  const tw = (x1p,y1p,x2p,y2p)=>{ ctx.beginPath();ctx.moveTo(W*x1p,H*y1p);ctx.lineTo(W*x2p,H*y2p);ctx.stroke(); };
+  tw(.18,.18,.18,.82); tw(.82,.18,.82,.82); tw(.18,.22,.82,.22); tw(.18,.78,.82,.78);
+  tw(.4,.22,.4,.78); tw(.6,.22,.6,.78);
+
+  // Terminal boxes
+  const term = (x,y,w,h,label,col='#1a3040')=>{
+    ctx.fillStyle=col; ctx.strokeStyle=c.teal2; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.roundRect(W*x,H*y,W*w,H*h,4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle=c.teal2; ctx.font='bold 10px Arial'; ctx.textAlign='center';
+    ctx.fillText(label, W*(x+w/2), H*(y+h/2)+4);
+  };
+  term(.22,.30,.56,.12,'TERMINAL 1','#132233');
+  term(.22,.46,.56,.12,'TERMINAL 3','#132233');
+  term(.22,.64,.16,.10,'T. GALILEI','#0d1828');
+  term(.62,.64,.16,.10,'T. DAVINCI','#0d1828');
+
+  // AI taxi paths
+  ctx.setLineDash([6,4]);ctx.lineWidth=1.5;
+  ctx.strokeStyle='rgba(0,245,212,.45)';
+  ctx.beginPath();ctx.moveTo(W*.5,H*.82);ctx.lineTo(W*.5,H*.76);ctx.lineTo(W*.72,H*.76);ctx.lineTo(W*.72,H*.65);ctx.stroke();
+  ctx.strokeStyle='rgba(255,183,3,.4)';
+  ctx.beginPath();ctx.moveTo(W*.3,H*.18);ctx.lineTo(W*.3,H*.26);ctx.lineTo(W*.36,H*.26);ctx.lineTo(W*.36,H*.35);ctx.stroke();
+  ctx.strokeStyle='rgba(239,35,60,.4)';
+  ctx.beginPath();ctx.moveTo(W*.65,H*.18);ctx.lineTo(W*.65,H*.25);ctx.lineTo(W*.42,H*.25);ctx.lineTo(W*.42,H*.35);ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Aircraft
+  const aircraft = [
+    { x:.30, y:.20, color:c.ok,     label:'LH238', rot:90 },
+    { x:.37, y:.30, color:c.warn,   label:'EI572', rot:180 },
+    { x:.63, y:.22, color:c.danger, label:'FR8823',rot:180 },
+    { x:.50, y:.79, color:c.teal2,  label:'AZ080', rot:0 },
+    { x:.25, y:.50, color:c.ok,     label:'AZ610', rot:90 },
+    { x:.74, y:.48, color:c.ok,     label:'KL1606',rot:270 },
+    { x:.32, y:.56, color:c.grayT,  label:'—', rot:0 },
+    { x:.44, y:.53, color:c.grayT,  label:'—', rot:90 },
+    { x:.57, y:.56, color:c.grayT,  label:'—', rot:0 },
+    { x:.68, y:.53, color:c.grayT,  label:'—', rot:270 },
+  ];
+  S._mapAircraft = aircraft;
+  aircraft.forEach(ac=>{
+    ctx.save();
+    ctx.translate(W*ac.x, H*ac.y);
+    ctx.rotate(ac.rot*Math.PI/180);
+    ctx.shadowColor = ac.color; ctx.shadowBlur = 8;
+    ctx.fillStyle = ac.color;
+    ctx.font = '16px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('✈', 0, 0);
+    ctx.restore();
+    if(ac.label!=='—'){
+      ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(W*ac.x-18,H*ac.y+10,36,13);
+      ctx.fillStyle=ac.color; ctx.font='bold 8px Arial'; ctx.textAlign='center';
+      ctx.fillText(ac.label, W*ac.x, H*ac.y+19);
+    }
+  });
+
+  // Gate dots
+  const gates = [[.26,.30,'occ'],[.30,.30,'occ'],[.34,.30,'free'],[.38,.30,'occ'],[.42,.30,'occ'],[.50,.30,'free'],[.54,.30,'block'],[.58,.30,'occ'],[.62,.30,'occ'],[.26,.46,'occ'],[.32,.46,'free'],[.38,.46,'occ'],[.44,.46,'occ'],[.50,.46,'free'],[.56,.46,'occ'],[.62,.46,'occ']];
+  gates.forEach(([xp,yp,type])=>{
+    const col = type==='occ'?c.teal2:type==='free'?c.ok:c.danger;
+    ctx.shadowColor=col; ctx.shadowBlur=5;
+    ctx.fillStyle=col;
+    ctx.beginPath(); ctx.arc(W*xp,H*yp,4,0,Math.PI*2); ctx.fill();
+    ctx.shadowBlur=0;
+  });
+
+  // Map click for tooltip
+  canvas.onclick = (e) => {
+    const rect=canvas.getBoundingClientRect();
+    const mx=(e.clientX-rect.left)*(canvas.width/rect.width)/W;
+    const my=(e.clientY-rect.top)*(canvas.height/rect.height)/H;
+    const hit = aircraft.find(ac=>Math.hypot(mx-ac.x,my-ac.y)<.05 && ac.label!=='—');
+    const tt = document.getElementById('mapTooltip');
+    if(hit){
+      const f = S.flights.find(x=>x.id===hit.label)||{id:hit.label,route:'—',gate:'—',time:'—',status:'—',delay:0};
+      tt.innerHTML=`<div style="font-weight:700;color:var(--white);margin-bottom:5px;">${f.id}</div>
+        <div style="display:flex;justify-content:space-between;gap:14px;"><span style="color:var(--gray);">Rotta</span><span style="color:var(--accent);font-weight:600;">${f.route}</span></div>
+        <div style="display:flex;justify-content:space-between;gap:14px;"><span style="color:var(--gray);">Gate</span><span style="color:var(--teal);font-weight:600;">${f.gate}</span></div>
+        <div style="display:flex;justify-content:space-between;gap:14px;"><span style="color:var(--gray);">Stato</span><span style="color:${f.statusClass==='ok'?'var(--ok)':f.statusClass==='warn'?'var(--warn)':'var(--danger)'};font-weight:600;">${f.status}</span></div>
+        <div style="display:flex;justify-content:space-between;gap:14px;"><span style="color:var(--gray);">TOBT</span><span style="color:var(--white);">${f.time}</span></div>`;
+      tt.style.display='block';
+      tt.style.left=(e.clientX-canvas.getBoundingClientRect().left+12)+'px';
+      tt.style.top=(e.clientY-canvas.getBoundingClientRect().top-40)+'px';
+      setTimeout(()=>tt.style.display='none',3500);
+    } else { tt.style.display='none'; }
+  };
+}
+
+// TOBT panel
+function renderTobt() {
+  const el=document.getElementById('tobtPanel'); if(!el)return;
+  const deps=S.flights.filter(f=>f.route.startsWith('DEP')).slice(0,5);
+  el.innerHTML=deps.map(f=>`
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid #1a3040;">
+      <span style="font-weight:700;color:var(--white);font-size:11px;">${f.id}</span>
+      <span style="font-size:11px;color:${f.statusClass==='ok'?'var(--ok)':'var(--warn)'};">${f.time} ±${f.delay||2}min</span>
+      <span style="font-size:10px;color:${f.statusClass==='ok'?'var(--ok)':'var(--warn)'};">${f.statusClass==='ok'?'97':'82'}%</span>
+    </div>`).join('');
+}
+
+// Twin alerts
+function renderTwinAlerts() {
+  const el=document.getElementById('twinAlerts'); if(!el)return;
+  const delayed=S.flights.filter(f=>f.delay>10);
+  el.innerHTML=delayed.map(f=>`
+    <div style="background:rgba(${f.delay>20?'239,35,60':'255,183,3'},.08);border:1px solid rgba(${f.delay>20?'239,35,60':'255,183,3'},.35);border-radius:4px;padding:7px;">
+      <div style="font-size:10px;font-weight:700;color:${f.delay>20?'var(--danger)':'var(--warn)'};">${f.id} · +${f.delay}min</div>
+      <div style="font-size:9px;color:var(--gray);">${f.route} · Gate ${f.gate}</div>
+    </div>`).join('')+`
+    <div style="background:rgba(239,35,60,.08);border:1px solid rgba(239,35,60,.35);border-radius:4px;padding:7px;">
+      <div style="font-size:10px;font-weight:700;color:var(--danger);">⚠ Nebbia prevista 23:30</div>
+      <div style="font-size:9px;color:var(--gray);">Disruption Agent in simulazione — Piano ALFA pronto</div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════
+// PASSENGER SCREEN
+// ═══════════════════════════════════════════════
+function renderBoardingTable() {
+  const el=document.getElementById('boardingTable'); if(!el)return;
+  const flights=[
+    {id:'LH238',gate:'A08',bio:true,pax:200,time:'22:10'},
+    {id:'AZ610',gate:'B22',bio:true,pax:180,time:'22:10'},
+    {id:'U23417',gate:'B31',bio:false,pax:189,time:'22:20'},
+    {id:'AZ080',gate:'E01',bio:true,pax:312,time:'22:45'},
+  ];
+  el.innerHTML=flights.map(f=>{
+    const pct=S.boardingProgress[f.id.replace(/ /g,'')]||0;
+    const col=pct>80?'var(--ok)':pct>50?'var(--teal)':pct>25?'var(--warn)':'var(--gray)';
+    const ab=Math.round(f.pax*pct/100);
+    const st=pct>85?'CLOSE':pct>60?'OPEN':pct>30?'SLOW':'WAIT';
+    const sc=pct>85?'ok':pct>60?'teal':pct>30?'warn':'gray';
+    return `<div style="background:var(--navy);border:1px solid #1a3040;border-radius:4px;padding:8px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+        <span style="font-weight:700;color:var(--white);">${f.id}</span>
+        <span style="font-size:10px;color:var(--gray);">Gate ${f.gate} · ${f.time}</span>
+        <span class="pill pill-${sc}" style="font-size:9px;">${st}</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${pct}%;background:${col};"></div></div>
+      <div style="display:flex;justify-content:space-between;margin-top:3px;font-size:9px;">
+        <span style="color:${col};">${pct}% a bordo · ${ab}/${f.pax} pax</span>
+        <span class="pill pill-${f.bio?'ok':'gray'}" style="font-size:8px;padding:1px 4px;">BIO ${f.bio?'ON':'OFF'}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderPaxNotifs() {
+  const el=document.getElementById('paxNotifs'); if(!el)return;
+  el.innerHTML=S.paxNotifs.slice(0,5).map(n=>`
+    <div style="background:var(--navy);border:1px solid #1a3040;border-radius:4px;padding:7px;">
+      <div style="display:flex;justify-content:space-between;margin-bottom:2px;">
+        <span style="font-size:10px;font-weight:700;color:var(--white);">${n.title}</span>
+        <span style="font-size:9px;color:var(--gray);">${n.time}</span>
+      </div>
+      <div style="font-size:10px;color:var(--text);">${n.msg}</div>
+      <div style="font-size:9px;color:${n.ok?'var(--ok)':'var(--warn)'};margin-top:2px;">${n.ok?'✓ Consegnato':'⏳ In consegna…'}</div>
+    </div>`).join('');
+}
+
+function renderHeatmap() {
+  const canvas=document.getElementById('heatCanvas'); if(!canvas)return;
+  const p=canvas.parentElement; canvas.width=p.offsetWidth-14; canvas.height=300;
+  const ctx=canvas.getContext('2d'); const W=canvas.width,H=canvas.height;
+  ctx.fillStyle='#0a1620'; ctx.fillRect(0,0,W,H);
+  const zones=[
+    {label:'TERMINAL 1',x:.03,y:.02,w:.94,h:.43,bg:'#132233',border:'#0077A8'},
+    {label:'TERMINAL 3',x:.03,y:.52,w:.94,h:.43,bg:'#132233',border:'#0077A8'},
+  ];
+  const subzones=[
+    {label:'CHECK-IN',x:.05,y:.06,w:.27,h:.32,pct:32,color:[6,214,160]},
+    {label:'SECURITY',x:.36,y:.06,w:.27,h:.32,pct:68,color:[255,183,3]},
+    {label:'AIRSIDE',x:.67,y:.06,w:.27,h:.32,pct:89,color:[239,35,60]},
+    {label:'CHECK-IN',x:.05,y:.56,w:.27,h:.32,pct:41,color:[6,214,160]},
+    {label:'SECURITY',x:.36,y:.56,w:.27,h:.32,pct:44,color:[6,214,160]},
+    {label:'AIRSIDE',x:.67,y:.56,w:.27,h:.32,pct:72,color:[255,183,3]},
+  ];
+  zones.forEach(z=>{
+    ctx.fillStyle=z.bg; ctx.strokeStyle=z.border; ctx.lineWidth=1;
+    ctx.beginPath();ctx.roundRect(W*z.x,H*z.y,W*z.w,H*z.h,4);ctx.fill();ctx.stroke();
+    ctx.fillStyle=z.border;ctx.font='bold 9px Arial';ctx.textAlign='left';
+    ctx.fillText(z.label,W*z.x+6,H*z.y+12);
+  });
+  subzones.forEach(z=>{
+    const [r,g,b]=z.color; const alpha=z.pct/100*.6+.1;
+    ctx.fillStyle=`rgba(${r},${g},${b},${alpha})`; ctx.strokeStyle=`rgba(${r},${g},${b},.7)`; ctx.lineWidth=1;
+    ctx.beginPath();ctx.roundRect(W*z.x,H*z.y,W*z.w,H*z.h,3);ctx.fill();ctx.stroke();
+    ctx.fillStyle=`rgb(${r},${g},${b})`;ctx.font='bold 8px Arial';ctx.textAlign='center';
+    ctx.fillText(z.label,W*(z.x+z.w/2),H*(z.y+z.h/2)-6);
+    ctx.font='bold 14px Arial';ctx.fillText(z.pct+'%',W*(z.x+z.w/2),H*(z.y+z.h/2)+8);
+  });
+}
+
+// ═══════════════════════════════════════════════
+// MAINTENANCE CHARTS (Canvas)
+// ═══════════════════════════════════════════════
+function initSensorData() {
+  // 48 points: normal for first 36, then degrading
+  S.vibData=[];S.tempData=[];
+  for(let i=0;i<48;i++){
+    const normal = 2+Math.random()*.8;
+    const degradation = i>34 ? (i-34)*0.28 : 0;
+    S.vibData.push(normal+degradation);
+    S.tempData.push(58+Math.random()*2+(i>32?(i-32)*0.18:0));
+  }
+}
+
+function renderVibChart() {
+  const canvas=document.getElementById('vibChart'); if(!canvas)return;
+  canvas.width=canvas.parentElement.offsetWidth-14;
+  const ctx=canvas.getContext('2d'); const W=canvas.width,H=canvas.height;
+  ctx.fillStyle='#0a1620';ctx.fillRect(0,0,W,H);
+  const data=S.vibData; const max=Math.max(...data)*1.2; const min=0;
+  // Grid
+  ctx.strokeStyle='rgba(26,48,64,.6)';ctx.lineWidth=.5;
+  [.25,.5,.75].forEach(y=>{ctx.beginPath();ctx.moveTo(0,H*y);ctx.lineTo(W,H*y);ctx.stroke();});
+  // Threshold 2σ
+  const thresh2=H*(1-3/max); const thresh3=H*(1-4.5/max);
+  ctx.strokeStyle='rgba(255,183,3,.5)';ctx.lineWidth=1;ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(0,thresh2);ctx.lineTo(W,thresh2);ctx.stroke();
+  ctx.strokeStyle='rgba(239,35,60,.5)';
+  ctx.beginPath();ctx.moveTo(0,thresh3);ctx.lineTo(W,thresh3);ctx.stroke();
+  ctx.setLineDash([]);
+  // Data line
+  const px=i=>W*i/(data.length-1); const py=v=>H*(1-(v-min)/(max-min));
+  // Color split
+  const splitIdx=34;
+  ctx.beginPath();ctx.strokeStyle='rgba(0,180,216,.8)';ctx.lineWidth=1.5;
+  data.slice(0,splitIdx+1).forEach((v,i)=>i===0?ctx.moveTo(px(i),py(v)):ctx.lineTo(px(i),py(v)));
+  ctx.stroke();
+  ctx.beginPath();ctx.strokeStyle='rgba(239,35,60,.9)';ctx.lineWidth=2;
+  data.slice(splitIdx).forEach((v,i)=>{const idx=splitIdx+i;i===0?ctx.moveTo(px(idx),py(v)):ctx.lineTo(px(idx),py(v));});
+  ctx.stroke();
+  // NOW marker
+  const last=data[data.length-1];
+  ctx.fillStyle='var(--danger)';ctx.shadowColor='var(--danger)';ctx.shadowBlur=6;
+  ctx.beginPath();ctx.arc(W-2,py(last),4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle='rgba(239,35,60,.7)';ctx.font='7px Arial';ctx.textAlign='right';ctx.fillText('NOW',W-8,py(last)-5);
+  // labels
+  ctx.fillStyle='rgba(74,101,128,.7)';ctx.font='7px Arial';ctx.textAlign='left';
+  ctx.fillText('-24h',2,H-3);ctx.textAlign='center';ctx.fillText('-12h',W/2,H-3);ctx.textAlign='right';ctx.fillText('NOW',W-2,H-3);
+}
+
+function renderTempChart() {
+  const canvas=document.getElementById('tempChart'); if(!canvas)return;
+  canvas.width=canvas.parentElement.offsetWidth-14;
+  const ctx=canvas.getContext('2d'); const W=canvas.width,H=canvas.height;
+  ctx.fillStyle='#0a1620';ctx.fillRect(0,0,W,H);
+  const data=S.tempData; const max=Math.max(...data)+2; const min=Math.min(...data)-2;
+  ctx.strokeStyle='rgba(26,48,64,.6)';ctx.lineWidth=.5;
+  [.33,.66].forEach(y=>{ctx.beginPath();ctx.moveTo(0,H*y);ctx.lineTo(W,H*y);ctx.stroke();});
+  const px=i=>W*i/(data.length-1); const py=v=>H*(1-(v-min)/(max-min));
+  ctx.beginPath();ctx.strokeStyle='rgba(255,183,3,.85)';ctx.lineWidth=1.5;
+  data.forEach((v,i)=>i===0?ctx.moveTo(px(i),py(v)):ctx.lineTo(px(i),py(v)));ctx.stroke();
+  const last=data[data.length-1];
+  ctx.fillStyle='var(--warn)';ctx.shadowColor='var(--warn)';ctx.shadowBlur=5;
+  ctx.beginPath();ctx.arc(W-2,py(last),4,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+  ctx.fillStyle='rgba(74,101,128,.7)';ctx.font='7px Arial';ctx.textAlign='left';ctx.fillText('-24h',2,H-2);ctx.textAlign='right';ctx.fillText('NOW',W-2,H-2);
+}
+
+function renderAssetList() {
+  const el=document.getElementById('assetList'); if(!el)return;
+  const assets=[
+    {icon:'🏭',name:'BHS Conveyor T3-B',loc:'Baggage · T3',level:'danger',msg:'Vibrazione 3.2σ · Guasto previsto 6–8h',sub:'Manutenzione schedulata: 03:00'},
+    {icon:'🔌',name:'Jetbridge Gate B22',loc:'Boarding Bridge · T1',level:'warn',msg:'Attuatore idraulico degradazione -0.4%/die',sub:'Sostituzione: entro 5–7 giorni'},
+    {icon:'⚡',name:'GPU #07 — Gate E01',loc:'Ground Power · Apron E',level:'warn',msg:'Temperatura inverter +4°C (2.1σ)',sub:'Ispezione raccomandata: 48h'},
+    {icon:'🏭',name:'BHS Conveyor T1-A',loc:'Baggage · T1',level:'ok',msg:'Nominale',sub:'Ultimo check: 2h fa'},
+    {icon:'🚌',name:'Bus Shuttle #12–#18',loc:'Ground Transport',level:'ok',msg:'Flotta nominale',sub:''},
+    {icon:'🚒',name:'Catering Truck #03–#09',loc:'GSE · Catering fleet',level:'ok',msg:'Nominale',sub:''},
+  ];
+  const colors={danger:'rgba(239,35,60,.08)',warn:'rgba(255,183,3,.07)',ok:'transparent'};
+  const borders={danger:'rgba(239,35,60,.4)',warn:'rgba(255,183,3,.35)',ok:'#1a3040'};
+  const txtColors={danger:'var(--danger)',warn:'var(--warn)',ok:'var(--ok)'};
+  el.innerHTML=assets.map((a,i)=>`
+    <div style="background:${colors[a.level]};border:1px solid ${borders[a.level]};border-radius:5px;padding:8px;cursor:pointer;transition:outline .1s;" onclick="selectAsset(${i},'${a.name}','${a.level}')">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:3px;">
+        <span style="font-size:15px;">${a.icon}</span>
+        <div style="flex:1;"><div style="font-size:11px;font-weight:700;color:var(--white);">${a.name}</div><div style="font-size:9px;color:var(--gray);">${a.loc}</div></div>
+        <span class="pill pill-${a.level==='ok'?'ok':a.level==='warn'?'warn':'danger'}" style="font-size:9px;">${a.level==='ok'?'OK':a.level==='warn'?'WARN':'CRIT'}</span>
+      </div>
+      ${a.level!=='ok'?`<div style="font-size:10px;color:${txtColors[a.level]};">${a.msg}</div><div style="font-size:9px;color:var(--gray);">${a.sub}</div>`:''}
+    </div>`).join('');
+}
+
+function selectAsset(idx, name, level) {
+  const t=document.getElementById('sensorTitle'); if(t)t.textContent=`📡 Sensori — ${name}`;
+  const p=document.getElementById('sensorStatusPill');
+  if(p){p.textContent=level==='ok'?'NOMINAL':level==='warn'?'WARNING':'CRITICAL';p.className=`pill pill-${level==='ok'?'ok':level==='warn'?'warn':'danger'}`;}
+  // Re-randomize data for variety
+  initSensorData();
+  renderVibChart(); renderTempChart();
+}
+
+function renderMaintSchedule() {
+  const el=document.getElementById('maintSchedule'); if(!el)return;
+  const items=[
+    {time:'03:00',name:'BHS T3-B',desc:'Sostituzione cuscinetto',level:'danger',confirmed:S.maintConfirmed},
+    {time:'04:30',name:'GPU #07',desc:'Ispezione inverter',level:'warn',confirmed:false},
+    {time:'05:00',name:'Jetbridge B22',desc:'Lubrificazione attuatori',level:'teal',confirmed:false},
+    {time:'06:00',name:'Bus #14',desc:'Tagliando 10.000km',level:'ok',confirmed:false},
+    {time:'06:30',name:'Conveyor T1-C',desc:'Pulizia e test nastri',level:'ok',confirmed:false},
+  ];
+  el.innerHTML=items.map(it=>`
+    <div style="display:flex;align-items:center;gap:7px;padding:5px 0;border-bottom:1px solid #1a3040;">
+      <span style="font-size:10px;color:var(--teal);font-weight:700;width:38px;flex-shrink:0;">${it.time}</span>
+      <div style="flex:1;"><div style="font-size:11px;font-weight:700;color:var(--white);">${it.name}</div><div style="font-size:9px;color:var(--gray);">${it.desc}</div></div>
+      <span class="pill pill-${it.confirmed?'ok':it.level}" style="font-size:9px;">${it.confirmed?'✓ CONF.':it.level==='danger'?'URGENTE':'PLAN.'}</span>
+    </div>`).join('');
+}
+
+function confirmMaint() {
+  S.maintConfirmed=true;
+  toast('✓ Intervento confermato', 'BHS T3-B · Squadra notificata · 03:00', 'Maintenance Agent', 'ok');
+  const now=new Date(); const ts=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+  S.aiLog.unshift({time:ts,agent:'MAINT',msg:'✓ <em>Manutenzione BHS T3-B</em> confermata operatore. Squadra allertata per 03:00.'});
+  renderMaintSchedule(); renderAiLog();
+}
+
+// ═══════════════════════════════════════════════
+// SIMULATION ENGINE — fires every 4 seconds
+// ═══════════════════════════════════════════════
+const SIM_EVENTS = [
+  ()=>{ // Boarding progresses
+    const keys=Object.keys(S.boardingProgress);
+    keys.forEach(k=>{if(S.boardingProgress[k]<100)S.boardingProgress[k]=Math.min(100,S.boardingProgress[k]+(Math.random()*3+1));});
+    const now=new Date(); const ts=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+    const pct=S.boardingProgress['LH238'];
+    if(pct>95&&!S._lh238closed){S._lh238closed=true;S.flights.find(f=>f.id==='LH238').status='DEPARTED';S.flights.find(f=>f.id==='LH238').statusClass='gray';S.aiLog.unshift({time:ts,agent:'DMAN',msg:'LH238 porte chiuse. Pushback autorizzato. <em>AOBT 21:59</em>'});toast('LH238 Partito','Porte chiuse · Pushback in corso','DMAN Agent','ok');}
+  },
+  ()=>{ // KPI drift
+    S.otp+=((Math.random()-.3)*.3);S.otp=Math.max(82,Math.min(92,S.otp));
+    S.delay+=((Math.random()-.4)*.2);S.delay=Math.max(8,Math.min(16,S.delay));
+    S.co2+=Math.floor(Math.random()*15+5);S.aiDecisionsPerHour+=Math.floor(Math.random()*3-1);
+    const k=document.getElementById('k-otp');if(k)k.textContent=S.otp.toFixed(1)+'%';
+    const kd=document.getElementById('k-delay');if(kd)kd.textContent=S.delay.toFixed(1);
+    const kc=document.getElementById('k-co2');if(kc)kc.textContent=S.co2.toLocaleString('it');
+    const ka=document.getElementById('k-ai');if(ka)ka.textContent=S.aiDecisionsPerHour;
+  },
+  ()=>{ // New AI log entry
+    const now=new Date(); const ts=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+    const events=[
+      {agent:'AMAN',msg:'Sequenza arrivi aggiornata. KL1606 ELDT stimato <em>22:31</em>.'},
+      {agent:'SMAN',msg:'A-SMGCS: percorso AZ080 ottimizzato. Taxi time previsto -3min.'},
+      {agent:'RESRC',msg:'Gate B18 liberato da IB3254. Assegnato AF1102 anticipo.'},
+      {agent:'PASSG',msg:'Security T1: flusso 68%. Passenger Agent: apertura lane C suggerita.'},
+      {agent:'ORCHST',msg:'Ottimizzazione globale: OTP <em>'+S.otp.toFixed(1)+'%</em>. Tutti gli agenti nominali.'},
+      {agent:'MAINT',msg:'BHS T3-B: vibrazione monitorata. Trend stabile post-anomalia 3.2σ.'},
+    ];
+    const e=events[Math.floor(Math.random()*events.length)];
+    S.aiLog.unshift({time:ts,...e});
+    if(S.aiLog.length>20)S.aiLog.pop();
+    renderAiLog();
+  },
+  ()=>{ // Sensor data update (append new point)
+    if(S.vibData.length>0){
+      const last=S.vibData[S.vibData.length-1];
+      S.vibData.push(Math.max(0,last+(Math.random()-.3)*.3+(last>4?.08:0)));
+      S.tempData.push(S.tempData[S.tempData.length-1]+(Math.random()-.3)*.1);
+      if(S.vibData.length>60)S.vibData.shift();
+      if(S.tempData.length>60)S.tempData.shift();
+      const active=document.getElementById('screen-maintenance');
+      if(active&&active.classList.contains('active')){renderVibChart();renderTempChart();}
+    }
+  },
+  ()=>{ // Security wait fluctuates
+    S.securityWait+=((Math.random()-.4)*1.5);S.securityWait=Math.max(7,Math.min(20,S.securityWait));
+    const el=document.getElementById('p-sec');if(el)el.textContent=Math.round(S.securityWait);
+    const card=el?.closest('.kpi-card');
+    if(card){card.className='kpi-card '+(S.securityWait>15?'danger':S.securityWait>12?'warn':'ok');}
+    if(S.securityWait>15&&!S._secAlert){S._secAlert=true;toast('⚠ Security congesta','Attesa T1 >15min · Passenger Agent: aprire lane C','Passenger Agent','warn');}
+    if(S.securityWait<13)S._secAlert=false;
+  },
+  ()=>{ // Disruption countdown
+    S.disruption.secondsLeft=Math.max(0,S.disruption.secondsLeft-4);
+    renderDisruptionScreen();
+    const el1=document.getElementById('disruptCountdown');const el2=document.getElementById('disruptCountdown2');
+    const ct=formatCountdown(S.disruption.secondsLeft);
+    if(el1)el1.textContent=ct;if(el2)el2.textContent=ct;
+  },
+  ()=>{ // Pax notif grows
+    const now=new Date();const ts=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+    const notifs=[
+      {title:'Gate aperto AZ080',msg:'Gate E01 · 312 pax · Priority boarding attivo',ok:true},
+      {title:'Boarding completo LH238',msg:'LH238 pronto per pushback',ok:true},
+      {title:'Avviso nebbia 23:30',msg:'Pax voli >23:00: aeroporto aperto regolarmente',ok:true},
+    ];
+    if(!S._lastNotifIdx)S._lastNotifIdx=0;
+    const n={...notifs[S._lastNotifIdx%notifs.length],time:ts};
+    S.paxNotifs.unshift(n);S._lastNotifIdx++;
+    document.getElementById('p-notif').textContent=(parseInt(document.getElementById('p-notif').textContent.replace(/,/g,''))+Math.floor(Math.random()*80+20)).toLocaleString('it');
+    const active=document.getElementById('screen-passenger');
+    if(active&&active.classList.contains('active'))renderPaxNotifs();
+  },
+  ()=>{ // Throughput bar update
+    S.throughputHistory.push(Math.floor(Math.random()*15+72));
+    S.throughputHistory.shift();
+    renderThroughput();
+    const r1=document.getElementById('rwy1');if(r1)r1.textContent=Math.floor(Math.random()*8+44);
+    const r2=document.getElementById('rwy2');if(r2)r2.textContent=Math.floor(Math.random()*5+29);
+  },
+];
+
+let simEventIdx=0;
+setInterval(()=>{
+  S.tick++;
+  SIM_EVENTS[simEventIdx%SIM_EVENTS.length]();
+  simEventIdx++;
+  // Re-render active screen components
+  renderFlightTable(); renderAgentListDash(); updateBadge();
+  const active=[...document.querySelectorAll('.screen.active')][0];
+  if(!active)return;
+  if(active.id==='screen-twin'){renderMap();renderTobt();renderTwinAlerts();}
+  if(active.id==='screen-passenger'){renderBoardingTable();}
+  if(active.id==='screen-maintenance'){renderMaintSchedule();}
+}, 4000);
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+window.addEventListener('load',()=>{
+  initSensorData();
+  renderFlightTable(); renderAgentListDash(); renderAiLog();
+  renderThroughput(); renderDecisionList(); updateBadge();
+  renderBoardingTable(); renderPaxNotifs();
+  renderAssetList(); renderMaintSchedule();
+  renderDisruptionScreen();
+  // Start sim counter animation
+  let simAnim=0;
+  const simInterval=setInterval(()=>{
+    simAnim=Math.min(1847,simAnim+Math.floor(Math.random()*180+80));
+    const sc=document.getElementById('simCount');if(sc)sc.textContent=simAnim.toLocaleString('it');
+    const st=document.getElementById('simTime');if(st)st.textContent=Math.round(simAnim/24)+'s';
+    if(simAnim>=1847){clearInterval(simInterval);S.simDone=true;const ss=document.getElementById('simStatus');if(ss){ss.textContent='COMPLETATA';ss.className='pill pill-ok';}}
+  },180);
+  setTimeout(()=>toast('🧠 AirMind attivo','Tutti gli agenti online · Sistema nominale','Orchestrator','ok'),1500);
+  setTimeout(()=>toast('⚡ Disruption Alert','Nebbia prevista FCO 23:30 · Simulazione avviata','Disruption Agent','warn'),4000);
+});
+
+window.addEventListener('resize',()=>{
+  const active=[...document.querySelectorAll('.screen.active')][0];
+  if(!active)return;
+  if(active.id==='screen-twin')renderMap();
+  if(active.id==='screen-maintenance'){renderVibChart();renderTempChart();}
+  if(active.id==='screen-passenger')renderHeatmap();
+});
+</script>
+
+</body>
+</html>
